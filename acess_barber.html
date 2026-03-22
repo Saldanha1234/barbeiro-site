@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Controle | Barber Elite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Oswald:wght@500&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+    <style>
+        body { background-color: #000; color: #fff; font-family: 'Inter', sans-serif; }
+        .gold-border { border: 1px solid #FFD700; }
+        .gold-bg { background-color: #FFD700; }
+        .gold-text { color: #FFD700; }
+        .card { background: #0a0a0a; border: 1px solid rgba(255,215,0,0.1); border-radius: 1.5rem; padding: 1.5rem; }
+        input, select, textarea { background: rgba(255,255,255,0.05) !important; border: 1px solid rgba(255,215,0,0.1) !important; color: white !important; outline: none; }
+        input:focus { border-color: #FFD700 !important; }
+        #modal-produto { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.9); z-index: 1000; justify-content: center; align-items: center; }
+        
+        input[type="file"]::file-selector-button {
+            background: #FFD700; color: black; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 12px; margin-right: 10px; transition: 0.3s;
+        }
+        input[type="file"]::file-selector-button:hover { background: #ccac00; }
+
+        .section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #666; margin-bottom: 1rem; margin-top: 2rem; border-left: 2px solid #FFD700; padding-left: 10px;}
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="login-modal" class="fixed inset-0 flex items-center justify-center bg-black z-[2000]">
+        <div class="w-full max-w-md card gold-border p-10 text-center">
+            <h1 class="text-4xl font-['Oswald'] gold-text mb-2 tracking-widest">LOGIN ADM</h1>
+            <p class="text-gray-500 text-sm mb-8 uppercase tracking-widest">Acesso de Segurança</p>
+            <div class="space-y-4">
+                <input type="email" id="adm-email" placeholder="E-mail" class="w-full p-4 rounded-xl">
+                <input type="password" id="adm-pass" placeholder="Senha" class="w-full p-4 rounded-xl" onkeydown="if(event.key === 'Enter') checkLogin()">
+                <button onclick="checkLogin()" class="w-full gold-bg text-black font-bold py-4 rounded-xl uppercase hover:scale-105 transition-all">Entrar</button>
+                <p id="error-msg" class="text-red-500 text-sm hidden">Dados incorretos!</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-panel" class="hidden max-w-7xl mx-auto space-y-8">
+        <header class="flex flex-col md:flex-row justify-between items-center gap-4 bg-white/5 p-8 rounded-[2rem] border border-white/10">
+            <div>
+                <h2 class="text-3xl font-['Oswald'] gold-text uppercase">Gerenciamento Elite</h2>
+                <p class="text-gray-500">Bem-vindo, Guilherme</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="openModalProduto()" class="gold-bg text-black px-6 py-3 rounded-xl font-bold uppercase text-sm">+ Novo Corte</button>
+                <button onclick="location.href='index.html'" class="bg-white/5 border border-white/10 px-6 py-3 rounded-xl text-sm uppercase">Ver Site</button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="card flex flex-col items-center">
+                <p class="text-gray-500 text-[10px] uppercase tracking-widest text-center">Clientes (Total)</p>
+                <h4 id="stat-total-apps" class="text-3xl font-bold gold-text">0</h4>
+            </div>
+            <div class="card flex flex-col items-center border-green-500/20">
+                <p class="text-gray-500 text-[10px] uppercase tracking-widest text-center">Cortes Concluídos</p>
+                <h4 id="stat-completed" class="text-3xl font-bold text-green-500">0</h4>
+            </div>
+            <div class="card flex flex-col items-center">
+                <p class="text-gray-500 text-[10px] uppercase tracking-widest text-center">Faturamento Hoje</p>
+                <h4 id="stat-total-revenue" class="text-3xl font-bold gold-text">R$ 0</h4>
+            </div>
+            <div class="card flex flex-col items-center">
+                <p class="text-gray-500 text-[10px] uppercase tracking-widest text-center">Cortes Ativos</p>
+                <h4 id="stat-total-services" class="text-3xl font-bold gold-text">0</h4>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="card space-y-6">
+                <h3 class="gold-text font-bold uppercase text-sm tracking-widest mb-4">Identidade & Configs</h3>
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase block mb-2">Banner Superior</label>
+                    <input type="file" id="set-banner-file" accept="image/*" class="w-full text-xs">
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase block mb-2">Logo Circular</label>
+                    <input type="file" id="set-logo-file" accept="image/*" class="w-full text-xs">
+                </div>
+                <hr class="border-white/10">
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase block mb-1">Nome da Barbearia</label>
+                    <input type="text" id="set-site-name" class="w-full p-3 rounded-lg">
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase block mb-1">Status do Site</label>
+                    <select id="set-site-status" class="w-full p-3 rounded-lg">
+                        <option value="online">Online</option>
+                        <option value="closed">Site Fechado</option>
+                        <option value="offline">Offline (Manutenção)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase block mb-1">Horários (Separe por vírgula)</label>
+                    <textarea id="set-hours" class="w-full p-3 rounded-lg h-24" placeholder="09:00, 10:00..."></textarea>
+                </div>
+                <button onclick="saveSettings()" class="w-full gold-bg text-black font-bold py-3 rounded-xl uppercase text-sm">Salvar Alterações</button>
+            </div>
+
+            <div class="lg:col-span-2 space-y-8">
+                <div class="card">
+                    <h3 class="gold-text font-bold uppercase text-sm tracking-widest mb-6">Cortes no Cardápio</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="admin-service-list"></div>
+                </div>
+
+                <div class="card overflow-hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="gold-text font-bold uppercase text-sm tracking-widest">Agenda Gerencial</h3>
+                    </div>
+
+                    <h4 class="section-title">Para Hoje</h4>
+                    <div class="overflow-x-auto mb-8">
+                        <table class="w-full text-left text-sm">
+                            <thead class="text-gray-500 border-b border-white/10">
+                                <tr>
+                                    <th class="pb-4">Cliente</th>
+                                    <th class="pb-4">Horário</th>
+                                    <th class="pb-4">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-hoje"></tbody>
+                        </table>
+                    </div>
+
+                    <h4 class="section-title">Próximos Dias</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="text-gray-500 border-b border-white/10">
+                                <tr>
+                                    <th class="pb-4">Cliente</th>
+                                    <th class="pb-4">Data/Hora</th>
+                                    <th class="pb-4">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-futuro"></tbody>
+                        </table>
+                    </div>
+
+                    <h4 class="section-title text-red-500 border-red-500">Usuários Bloqueados</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="text-gray-500 border-b border-white/10">
+                                <tr>
+                                    <th class="pb-4">Telefone</th>
+                                    <th class="pb-4">Motivo</th>
+                                    <th class="pb-4">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-blacklist"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-produto">
+        <div class="card w-full max-w-md gold-border p-8">
+            <h2 class="text-2xl font-['Oswald'] gold-text mb-6 uppercase">Novo Corte</h2>
+            <div class="space-y-4">
+                <input type="text" id="prod-nome" placeholder="Nome do Corte" class="w-full p-4 rounded-xl">
+                <input type="text" id="prod-preco" placeholder="Valor (ex: 40.00)" class="w-full p-4 rounded-xl">
+                <textarea id="prod-desc" placeholder="Descrição" class="w-full p-4 rounded-xl h-24"></textarea>
+                <div>
+                    <label class="text-[10px] text-gray-500 uppercase block mb-2">Foto do Corte (Galeria)</label>
+                    <input type="file" id="prod-image-file" accept="image/*" class="w-full text-xs">
+                </div>
+                <div class="flex gap-3 mt-4">
+                    <button onclick="saveNewProduct()" class="flex-1 gold-bg text-black font-bold py-4 rounded-xl uppercase">Salvar</button>
+                    <button onclick="closeModalProduto()" class="flex-1 bg-white/5 py-4 rounded-xl uppercase text-xs">Sair</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAcfry7-06aQklfLSVFmGT7_30sP9buYRs",
+            authDomain: "barbearia-da27f.firebaseapp.com",
+            projectId: "barbearia-da27f",
+            databaseURL: "https://barbearia-da27f-default-rtdb.firebaseio.com",
+            storageBucket: "barbearia-da27f.firebasestorage.app",
+            messagingSenderId: "891494447642",
+            appId: "1:891494447642:web:31c563a31ca68d870cefa3"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentStatus = "";
+        let lastAutoActionDay = ""; 
+
+        function checkLogin() {
+            const e = document.getElementById('adm-email').value;
+            const p = document.getElementById('adm-pass').value;
+            if(e === "guilhermedesenvolvedor123456@gmail.com" && p === "1234") {
+                document.getElementById('login-modal').classList.add('hidden');
+                document.getElementById('admin-panel').classList.remove('hidden');
+                loadAllData();
+                setInterval(checkAutoClose, 30000); // Checa a cada 30 segundos
+            } else { document.getElementById('error-msg').classList.remove('hidden'); }
+        }
+
+        function checkAutoClose() {
+            const now = new Date();
+            const hour = now.getHours();
+            const today = now.toDateString();
+
+            // Fechamento Automático (19h)
+            if (hour >= 19 && currentStatus === "online" && lastAutoActionDay !== (today + "-close")) {
+                db.ref('barberSettings').update({ status: "closed" });
+                lastAutoActionDay = today + "-close";
+                console.log("Sistema: Fechamento automático executado.");
+            }
+            
+            // Abertura Automática (08h)
+            if (hour >= 8 && hour < 19 && currentStatus === "closed" && lastAutoActionDay !== (today + "-open")) {
+                db.ref('barberSettings').update({ status: "online" });
+                lastAutoActionDay = today + "-open";
+                console.log("Sistema: Abertura automática executada.");
+            }
+        }
+
+        function getBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        async function saveSettings() {
+            const bannerFile = document.getElementById('set-banner-file').files[0];
+            const logoFile = document.getElementById('set-logo-file').files[0];
+            const newStatus = document.getElementById('set-site-status').value;
+            
+            let data = {
+                name: document.getElementById('set-site-name').value,
+                status: newStatus,
+                hours: document.getElementById('set-hours').value
+            };
+
+            // Se você abrir manualmente após as 19h, marcamos para o auto-close não fechar de novo hoje
+            if(new Date().getHours() >= 19 && newStatus === "online") {
+                lastAutoActionDay = new Date().toDateString() + "-close";
+            }
+
+            if (bannerFile) data.banner = await getBase64(bannerFile);
+            if (logoFile) data.logo = await getBase64(logoFile);
+
+            db.ref('barberSettings').update(data).then(() => alert("Configurações Salvas!"));
+        }
+
+        function loadAllData() {
+            const todayStr = new Date().toLocaleDateString('pt-br');
+
+            // Ouvinte em tempo real para configurações e status
+            db.ref('barberSettings').on('value', snap => {
+                const s = snap.val() || {};
+                currentStatus = s.status || "online";
+                
+                document.getElementById('set-site-name').value = s.name || "";
+                document.getElementById('set-hours').value = s.hours || "";
+                document.getElementById('stat-completed').innerText = s.completedToday || 0;
+                
+                // Sincroniza o select automaticamente com o banco
+                const statusSelect = document.getElementById('set-site-status');
+                if (statusSelect.value !== currentStatus) {
+                    statusSelect.value = currentStatus;
+                }
+            });
+
+            db.ref('barberServices').on('value', snap => {
+                const services = snap.val() || {};
+                const keys = Object.keys(services);
+                document.getElementById('stat-total-services').innerText = keys.length;
+                document.getElementById('admin-service-list').innerHTML = keys.map(k => `
+                    <div class="flex justify-between items-center p-4 bg-white/5 border border-white/10 rounded-xl">
+                        <div><p class="font-bold gold-text">${services[k].name}</p><p class="text-xs text-gray-500">R$ ${services[k].price}</p></div>
+                        <button onclick="deleteProduct('${k}')" class="text-red-500 text-[10px] font-bold border border-red-500/30 px-2 py-1 rounded">Excluir</button>
+                    </div>`).join('');
+            });
+
+            db.ref('barberAppointments').on('value', snap => {
+                const apps = snap.val() || {};
+                const keys = Object.keys(apps);
+                let revenue = 0;
+                let htmlHoje = "";
+                let htmlFuturo = "";
+
+                keys.forEach(k => {
+                    const a = apps[k];
+                    const waLink = `https://wa.me/55${a.phone.replace(/\D/g,'')}?text=Olá%20${a.client}!%20Confirmamos%20seu%20horário%20na%20Barber%20Elite%20hoje%20às%20${a.time}.`;
+                    
+                    const row = `
+                        <tr class="border-b border-white/5">
+                            <td class="py-4">
+                                <b>${a.client}</b><br>
+                                <a href="${waLink}" target="_blank" class="text-[10px] text-green-500 font-bold uppercase">[Whats]</a>
+                            </td>
+                            <td class="py-4">${a.date === todayStr ? '<span class="gold-text font-bold">Hoje ' + a.time + '</span>' : a.date + ' ' + a.time}</td>
+                            <td class="py-4 flex flex-wrap gap-2">
+                                <button onclick="completeAppointment('${k}', '${a.price}')" class="bg-green-600 text-white text-[9px] px-2 py-1 rounded font-bold uppercase">Concluir</button>
+                                <button onclick="deleteAppointment('${k}')" class="bg-white/10 text-white text-[9px] font-bold uppercase px-2 py-1 rounded">Excluir</button>
+                                <button onclick="banUser('${k}', '${a.phone}')" class="bg-red-600 text-white text-[9px] font-bold uppercase px-2 py-1 rounded">Banir</button>
+                            </td>
+                        </tr>`;
+
+                    if(a.date === todayStr) {
+                        htmlHoje += row;
+                        revenue += parseFloat(a.price.replace(',', '.'));
+                    } else {
+                        htmlFuturo += row;
+                    }
+                });
+
+                document.getElementById('stat-total-apps').innerText = keys.length;
+                document.getElementById('stat-total-revenue').innerText = `R$ ${revenue.toFixed(2).replace('.', ',')}`;
+                document.getElementById('table-hoje').innerHTML = htmlHoje || '<tr><td colspan="3" class="py-4 text-gray-500 italic text-center">Nenhum para hoje</td></tr>';
+                document.getElementById('table-futuro').innerHTML = htmlFuturo || '<tr><td colspan="3" class="py-4 text-gray-500 italic text-center">Nenhum futuro</td></tr>';
+            });
+
+            db.ref('barberBlacklist').on('value', snap => {
+                const list = snap.val() || {};
+                const keys = Object.keys(list);
+                let html = "";
+                keys.forEach(k => {
+                    html += `
+                        <tr class="border-b border-white/5">
+                            <td class="py-4 font-mono text-red-400">${list[k].phone}</td>
+                            <td class="py-4 text-gray-500 text-xs">Bloqueado</td>
+                            <td class="py-4">
+                                <button onclick="unbanUser('${k}')" class="text-green-500 text-[10px] font-bold border border-green-500/30 px-2 py-1 rounded uppercase">Liberar</button>
+                            </td>
+                        </tr>`;
+                });
+                document.getElementById('table-blacklist').innerHTML = html || '<tr><td colspan="3" class="py-4 text-gray-500 italic text-center">Nenhum banido</td></tr>';
+            });
+        }
+
+        function completeAppointment(id, price) {
+            if(confirm("Concluir este corte?")) {
+                db.ref('barberSettings/completedToday').transaction(current => (current || 0) + 1);
+                db.ref(`barberAppointments/${id}`).remove();
+            }
+        }
+
+        function banUser(id, phone) {
+            if(confirm(`Banir o número ${phone}?`)) {
+                const cleanPhone = phone.replace(/\D/g, '');
+                db.ref('barberBlacklist').push({ phone: cleanPhone }).then(() => {
+                    db.ref(`barberAppointments/${id}`).remove();
+                });
+            }
+        }
+
+        function unbanUser(key) { if(confirm("Desbloquear usuário?")) db.ref(`barberBlacklist/${key}`).remove(); }
+
+        async function saveNewProduct() {
+            const n = document.getElementById('prod-nome').value;
+            const p = document.getElementById('prod-preco').value;
+            const d = document.getElementById('prod-desc').value;
+            const imageFile = document.getElementById('prod-image-file').files[0];
+            
+            if(!n || !p) return alert("Preencha nome e preço!");
+
+            let serviceData = { name: n, price: p, desc: d };
+
+            if (imageFile) {
+                serviceData.image = await getBase64(imageFile);
+            }
+
+            db.ref('barberServices').push(serviceData).then(() => {
+                document.getElementById('prod-nome').value = "";
+                document.getElementById('prod-preco').value = "";
+                document.getElementById('prod-desc').value = "";
+                document.getElementById('prod-image-file').value = "";
+                closeModalProduto();
+            });
+        }
+
+        function deleteProduct(id) { if(confirm("Excluir serviço?")) db.ref(`barberServices/${id}`).remove(); }
+        function deleteAppointment(id) { if(confirm("Excluir agendamento?")) db.ref(`barberAppointments/${id}`).remove(); }
+        function openModalProduto() { document.getElementById('modal-produto').style.display = 'flex'; }
+        function closeModalProduto() { document.getElementById('modal-produto').style.display = 'none'; }
+    </script>
+</body>
+</html>
